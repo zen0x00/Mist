@@ -4,10 +4,12 @@ use libadwaita as adw;
 use adw::prelude::*;
 use std::rc::Rc;
 use std::cell::RefCell;
-use crate::app::AppState;
+use std::sync::Arc;
+use tokio::runtime::Runtime;
+use crate::app::{AppState, State};
 
-pub fn build_window(app: &adw::Application) {
-    let state = Rc::new(RefCell::new(AppState::new()));
+pub fn build_window(app: &adw::Application, rt: Arc<Runtime>) {
+    let state: State = Rc::new(RefCell::new(AppState::new()));
 
     let window = adw::ApplicationWindow::new(app);
     window.set_title(Some("Files"));
@@ -27,9 +29,9 @@ pub fn build_window(app: &adw::Application) {
     let sidebar = super::sidebar::build_sidebar(state.clone());
     body.append(&sidebar);
 
-    let miller = super::miller::build_miller(state.clone());
-    miller.set_hexpand(true);
-    body.append(&miller);
+    let miller_widget = super::miller::build_miller(state.clone(), rt.clone());
+    miller_widget.scroll.set_hexpand(true);
+    body.append(&miller_widget.scroll);
 
     root.append(&body);
 
