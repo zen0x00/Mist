@@ -17,6 +17,7 @@ pub fn build_column(
 ) -> GtkBox {
     let col_box = GtkBox::new(Orientation::Vertical, 0);
     col_box.add_css_class("miller-column");
+    col_box.set_size_request(220, -1);
 
     let scroll = ScrolledWindow::new();
     scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);

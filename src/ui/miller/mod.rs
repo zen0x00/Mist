@@ -60,17 +60,19 @@ pub fn load_column(
 
     glib::spawn_future_local(async move {
         if let Ok(result) = rx.recv().await {
-            let mut ms = miller_state_clone.borrow_mut();
-
-            // Remove columns at depth and beyond
-            while ms.columns.len() > depth {
-                if let Some(col) = ms.columns.pop() {
-                    ms.columns_box.remove(&col);
+            // Phase 1: truncate — borrow, mutate, release
+            {
+                let mut ms = miller_state_clone.borrow_mut();
+                while ms.columns.len() > depth {
+                    if let Some(col) = ms.columns.pop() {
+                        ms.columns_box.remove(&col);
+                    }
                 }
-            }
+            } // borrow_mut released here
 
             match result {
                 Ok(entries) => {
+                    // Phase 2: build column — no borrow held
                     let col = column::build_column(
                         entries,
                         app_state_clone.clone(),
@@ -78,13 +80,19 @@ pub fn load_column(
                         rt_clone.clone(),
                         depth,
                     );
-                    ms.columns_box.append(&col);
-                    ms.columns.push(col);
+                    // Phase 3: insert — re-borrow
+                    {
+                        let mut ms = miller_state_clone.borrow_mut();
+                        ms.columns_box.append(&col);
+                        ms.columns.push(col);
+                    }
                 }
                 Err(e) => {
                     tracing::warn!("Failed to list directory: {}", e);
                 }
             }
+        } else {
+            tracing::warn!("Channel closed before directory listing arrived");
         }
     });
 }
