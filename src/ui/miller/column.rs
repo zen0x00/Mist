@@ -84,8 +84,26 @@ pub fn build_column(
                         entry.path.clone(),
                         depth + 1,
                     );
+                } else {
+                    // File selected: show preview as next column
+                    let preview_box = super::preview::build_preview(entry);
+                    let mut ms = miller_state.borrow_mut();
+                    // Remove columns past current depth
+                    while ms.columns.len() > depth + 1 {
+                        if let Some(col) = ms.columns.pop() {
+                            ms.columns_box.remove(&col);
+                        }
+                    }
+                    // Remove existing preview at depth+1 if any
+                    if ms.columns.len() == depth + 1 {
+                        if let Some(old) = ms.columns.pop() {
+                            ms.columns_box.remove(&old);
+                        }
+                    }
+                    // Add preview
+                    ms.columns_box.append(&preview_box);
+                    ms.columns.push(preview_box);
                 }
-                // File preview handled in Task 7
             }
         });
     }
