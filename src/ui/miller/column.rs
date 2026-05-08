@@ -4,6 +4,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
 use tokio::runtime::Runtime;
+use glib;
 use crate::app::State;
 use crate::fs::FileEntry;
 use super::MillerState;
@@ -153,32 +154,48 @@ fn show_context_menu(
     // Wire Trash
     {
         let path = entry.path.clone();
+        let name = entry.name.clone();
         let rt = rt.clone();
         let popover_clone = popover.clone();
         trash_btn.connect_clicked(move |_| {
+            popover_clone.popdown();
             let path = path.clone();
-            rt.spawn(async move {
-                if let Err(e) = crate::fs::ops::trash(&path).await {
-                    tracing::warn!("Trash failed: {}", e);
+            let name = name.clone();
+            let rt = rt.clone();
+            glib::spawn_future_local(async move {
+                let confirmed = confirm_delete_simple(&name, false).await;
+                if confirmed {
+                    rt.spawn(async move {
+                        if let Err(e) = crate::fs::ops::trash(&path).await {
+                            tracing::warn!("Trash failed: {}", e);
+                        }
+                    });
                 }
             });
-            popover_clone.popdown();
         });
     }
 
     // Wire Delete Permanently
     {
         let path = entry.path.clone();
+        let name = entry.name.clone();
         let rt = rt.clone();
         let popover_clone = popover.clone();
         delete_btn.connect_clicked(move |_| {
+            popover_clone.popdown();
             let path = path.clone();
-            rt.spawn(async move {
-                if let Err(e) = crate::fs::ops::delete_permanently(&path).await {
-                    tracing::warn!("Delete permanently failed: {}", e);
+            let name = name.clone();
+            let rt = rt.clone();
+            glib::spawn_future_local(async move {
+                let confirmed = confirm_delete_simple(&name, true).await;
+                if confirmed {
+                    rt.spawn(async move {
+                        if let Err(e) = crate::fs::ops::delete_permanently(&path).await {
+                            tracing::warn!("Delete permanently failed: {}", e);
+                        }
+                    });
                 }
             });
-            popover_clone.popdown();
         });
     }
 
@@ -227,4 +244,35 @@ fn show_context_menu(
     }
 
     popover.popup();
+}
+
+async fn confirm_delete_simple(name: &str, permanent: bool) -> bool {
+    let (tx, rx) = async_channel::bounded::<bool>(1);
+
+    let msg = if permanent {
+        format!("Permanently delete \"{}\"? This cannot be undone.", name)
+    } else {
+        format!("Move \"{}\" to Trash?", name)
+    };
+
+    let dialog = gtk4::MessageDialog::new(
+        gtk4::Window::NONE,
+        gtk4::DialogFlags::MODAL,
+        gtk4::MessageType::Warning,
+        gtk4::ButtonsType::None,
+        &msg,
+    );
+
+    dialog.add_button("Cancel", gtk4::ResponseType::Cancel);
+    let del_label = if permanent { "Delete Permanently" } else { "Move to Trash" };
+    let del_btn = dialog.add_button(del_label, gtk4::ResponseType::Accept);
+    del_btn.add_css_class("destructive-action");
+
+    dialog.connect_response(move |dlg, response| {
+        let _ = tx.try_send(response == gtk4::ResponseType::Accept);
+        dlg.close();
+    });
+
+    dialog.present();
+    rx.recv().await.unwrap_or(false)
 }

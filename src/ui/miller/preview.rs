@@ -1,6 +1,7 @@
 use gtk4::prelude::*;
 use gtk4::{Box as GtkBox, Label, Orientation, Picture, ScrolledWindow, TextBuffer, TextView, WrapMode};
 use crate::fs::FileEntry;
+use glib;
 
 const TEXT_SIZE_LIMIT: u64 = 2 * 1024 * 1024; // 2 MB
 
@@ -63,23 +64,33 @@ fn show_image(pane: &GtkBox, entry: &FileEntry) {
 }
 
 fn show_text(pane: &GtkBox, entry: &FileEntry) {
-    let content = std::fs::read_to_string(&entry.path)
-        .unwrap_or_else(|e| format!("(could not read file: {})", e));
+    let path = entry.path.clone();
+    let pane_clone = pane.clone();
+    let entry_clone = entry.clone();
 
-    let buffer = TextBuffer::new(None);
-    buffer.set_text(&content);
+    glib::spawn_future_local(async move {
+        let content = tokio::task::spawn_blocking(move || {
+            std::fs::read_to_string(&path)
+                .unwrap_or_else(|e| format!("(could not read file: {})", e))
+        })
+        .await
+        .unwrap_or_else(|_| "(read error)".to_string());
 
-    let view = TextView::with_buffer(&buffer);
-    view.set_editable(false);
-    view.set_cursor_visible(false);
-    view.set_monospace(true);
-    view.set_wrap_mode(WrapMode::Word);
+        let buffer = TextBuffer::new(None);
+        buffer.set_text(&content);
 
-    let scroll = ScrolledWindow::new();
-    scroll.set_vexpand(true);
-    scroll.set_child(Some(&view));
-    pane.append(&scroll);
-    append_metadata_labels(pane, entry);
+        let view = TextView::with_buffer(&buffer);
+        view.set_editable(false);
+        view.set_cursor_visible(false);
+        view.set_monospace(true);
+        view.set_wrap_mode(WrapMode::Word);
+
+        let scroll = ScrolledWindow::new();
+        scroll.set_vexpand(true);
+        scroll.set_child(Some(&view));
+        pane_clone.append(&scroll);
+        append_metadata_labels(&pane_clone, &entry_clone);
+    });
 }
 
 fn show_metadata(pane: &GtkBox, entry: &FileEntry) {
