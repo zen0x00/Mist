@@ -1,1 +1,70 @@
-/* Glass CSS — implemented in Task 2 */
+/* Transparent window root — compositor renders blur behind */
+window {
+  background-color: transparent;
+}
+
+/* Glass panel base — used on sidebar, columns, toolbar */
+.glass-panel {
+  background-color: alpha(@window_bg_color, 0.12);
+  border: 1px solid alpha(@window_fg_color, 0.10);
+  box-shadow: 0 8px 32px alpha(black, 0.30),
+              inset 0 1px 0 alpha(white, 0.08);
+}
+
+/* Selected item inside a glass panel */
+.glass-panel row:selected,
+.glass-panel .selected {
+  background-color: alpha(@accent_color, 0.25);
+  border-radius: 6px;
+}
+
+/* Sidebar — slightly more opaque than columns */
+.sidebar {
+  background-color: alpha(@window_bg_color, 0.18);
+  border-right: 1px solid alpha(@window_fg_color, 0.08);
+}
+
+/* Toolbar */
+.toolbar {
+  background-color: alpha(@window_bg_color, 0.14);
+  border-bottom: 1px solid alpha(@window_fg_color, 0.08);
+}
+
+/* Miller column */
+.miller-column {
+  background-color: alpha(@window_bg_color, 0.10);
+  border-right: 1px solid alpha(@window_fg_color, 0.07);
+}
+
+/* File row */
+.file-row {
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+.file-row:hover {
+  background-color: alpha(@window_fg_color, 0.07);
+}
+.file-row.selected {
+  background-color: alpha(@accent_color, 0.25);
+}
+
+/* Preview pane */
+.preview-pane {
+  background-color: alpha(@window_bg_color, 0.08);
+  padding: 16px;
+}
+
+/* Status bar */
+.status-bar {
+  background-color: alpha(@window_bg_color, 0.16);
+  border-top: 1px solid alpha(@window_fg_color, 0.08);
+  padding: 4px 12px;
+  font-size: 0.85em;
+}
+
+/* Error row in column */
+.error-row {
+  color: @error_color;
+  padding: 6px 10px;
+  font-size: 0.9em;
+}
