@@ -1,0 +1,38 @@
+[package]
+name = "files-app"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "files_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "files-app"
+path = "src/main.rs"
+
+[dependencies]
+gtk4 = { version = "0.9", features = ["v4_12"] }
+libadwaita = { version = "0.7", features = ["v1_4"] }
+glib = "0.20"
+gio = "0.20"
+gdk4 = "0.9"
+tokio = { version = "1", features = ["full"] }
+async-channel = "2"
+notify = { version = "6", features = ["serde"] }
+trash = "5"
+zip = "2"
+tar = "0.4"
+flate2 = "1"
+# poppler Rust bindings not available as a standalone crate on crates.io;
+# PDF preview will be implemented via an alternative (e.g. poppler-glib via gio subprocess
+# or the `poppler` C FFI). Stubbed out until Task 6 (preview pane).
+# TODO: poppler pdf preview
+cairo-rs = { version = "0.20", features = ["png"] }
+gdk-pixbuf = "0.20"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["full"] }
