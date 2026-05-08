@@ -1,5 +1,5 @@
 use gtk4::prelude::*;
-use gtk4::{Box as GtkBox, Label, ListBox, ListBoxRow, Orientation, ScrolledWindow};
+use gtk4::{Box as GtkBox, Button, Label, ListBox, ListBoxRow, Orientation, ResponseType, ScrolledWindow};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -63,6 +63,19 @@ pub fn build_column(
         }
 
         row.set_child(Some(&row_box));
+
+        {
+            let entry_clone = entry.clone();
+            let rt_clone = rt.clone();
+            let right_click = gtk4::GestureClick::new();
+            right_click.set_button(3); // right mouse button
+            let row_ref = row.clone();
+            right_click.connect_released(move |_, _, _, _| {
+                show_context_menu(&entry_clone, &row_ref, &rt_clone);
+            });
+            row.add_controller(right_click);
+        }
+
         list.append(&row);
     }
 
@@ -111,4 +124,107 @@ pub fn build_column(
     scroll.set_child(Some(&list));
     col_box.append(&scroll);
     col_box
+}
+
+fn show_context_menu(
+    entry: &FileEntry,
+    row_widget: &gtk4::ListBoxRow,
+    rt: &Arc<Runtime>,
+) {
+    let popover = gtk4::Popover::new();
+    popover.set_parent(row_widget);
+
+    let vbox = GtkBox::new(Orientation::Vertical, 2);
+    vbox.set_margin_start(4);
+    vbox.set_margin_end(4);
+    vbox.set_margin_top(4);
+    vbox.set_margin_bottom(4);
+
+    let trash_btn = Button::with_label("Move to Trash");
+    let delete_btn = Button::with_label("Delete Permanently");
+    delete_btn.add_css_class("destructive-action");
+    let rename_btn = Button::with_label("Rename");
+
+    vbox.append(&rename_btn);
+    vbox.append(&trash_btn);
+    vbox.append(&delete_btn);
+    popover.set_child(Some(&vbox));
+
+    // Wire Trash
+    {
+        let path = entry.path.clone();
+        let rt = rt.clone();
+        let popover_clone = popover.clone();
+        trash_btn.connect_clicked(move |_| {
+            let path = path.clone();
+            rt.spawn(async move {
+                if let Err(e) = crate::fs::ops::trash(&path).await {
+                    tracing::warn!("Trash failed: {}", e);
+                }
+            });
+            popover_clone.popdown();
+        });
+    }
+
+    // Wire Delete Permanently
+    {
+        let path = entry.path.clone();
+        let rt = rt.clone();
+        let popover_clone = popover.clone();
+        delete_btn.connect_clicked(move |_| {
+            let path = path.clone();
+            rt.spawn(async move {
+                if let Err(e) = crate::fs::ops::delete_permanently(&path).await {
+                    tracing::warn!("Delete permanently failed: {}", e);
+                }
+            });
+            popover_clone.popdown();
+        });
+    }
+
+    // Wire Rename (inline dialog)
+    {
+        let path = entry.path.clone();
+        let name = entry.name.clone();
+        let rt = rt.clone();
+        let popover_clone = popover.clone();
+        rename_btn.connect_clicked(move |_| {
+            popover_clone.popdown();
+            let entry_widget = gtk4::Entry::new();
+            entry_widget.set_text(&name);
+            let dialog = gtk4::Dialog::new();
+            dialog.set_title(Some("Rename"));
+            dialog.set_modal(true);
+            let content = dialog.content_area();
+            content.set_margin_start(12);
+            content.set_margin_end(12);
+            content.set_margin_top(8);
+            content.set_margin_bottom(8);
+            content.append(&entry_widget);
+            dialog.add_button("Cancel", ResponseType::Cancel);
+            dialog.add_button("Rename", ResponseType::Accept);
+            let path = path.clone();
+            let rt = rt.clone();
+            dialog.connect_response(move |dlg, response| {
+                if response == ResponseType::Accept {
+                    let new_name = entry_widget.text().to_string();
+                    if !new_name.is_empty() {
+                        let dst = path.parent()
+                            .unwrap_or(std::path::Path::new("/"))
+                            .join(&new_name);
+                        let src = path.clone();
+                        rt.spawn(async move {
+                            if let Err(e) = crate::fs::ops::rename(&src, &dst).await {
+                                tracing::warn!("Rename failed: {}", e);
+                            }
+                        });
+                    }
+                }
+                dlg.close();
+            });
+            dialog.present();
+        });
+    }
+
+    popover.popup();
 }
