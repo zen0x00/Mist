@@ -1,8 +1,3 @@
-mod app;
-mod fs;
-mod ui;
-mod bookmarks;
-
 use gtk4::prelude::*;
 use libadwaita as adw;
 use adw::prelude::*;
@@ -16,7 +11,7 @@ fn main() {
     );
 
     application.connect_activate(|app| {
-        ui::window::build_window(app);
+        files_app::ui::window::build_window(app);
     });
 
     application.run();

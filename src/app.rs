@@ -61,6 +61,12 @@ impl AppState {
     }
 }
 
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 fn dirs_next_home() -> Option<PathBuf> {
     std::env::var("HOME").ok().map(PathBuf::from)
 }

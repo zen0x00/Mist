@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=Files
+Comment=File Manager
+Exec=files-app %U
+Icon=system-file-manager
+Terminal=false
+Type=Application
+Categories=System;FileManager;
+MimeType=inode/directory;
+StartupWMClass=com.filesapp.Files
