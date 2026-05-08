@@ -1,5 +1,6 @@
 use gtk4::prelude::*;
 use libadwaita as adw;
+use adw::prelude::*;
 
 // Hyprland blur: add to hyprland.conf:
 //   windowrulev2 = blur, class:^(com.filesapp.Files)$
