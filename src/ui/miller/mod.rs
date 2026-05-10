@@ -13,6 +13,7 @@ use crate::fs::FileEntry;
 pub struct MillerState {
     pub columns_box: GtkBox,
     pub columns: Vec<GtkBox>,
+    pub watchers: Vec<crate::fs::watcher::DirWatcher>,
 }
 
 pub struct MillerWidget {
@@ -30,6 +31,7 @@ pub fn build_miller(state: State, rt: Arc<Runtime>) -> MillerWidget {
     let miller_state = Rc::new(RefCell::new(MillerState {
         columns_box: columns_box.clone(),
         columns: Vec::new(),
+        watchers: Vec::new(),
     }));
 
     let initial_path = state.borrow().current_path.clone();
@@ -47,8 +49,9 @@ pub fn load_column(
 ) {
     let (tx, rx) = async_channel::bounded::<Result<Vec<FileEntry>, String>>(1);
 
+    let path_for_spawn = path.clone();
     rt.spawn(async move {
-        let result = crate::fs::listing::list_dir(path)
+        let result = crate::fs::listing::list_dir(path_for_spawn)
             .await
             .map_err(|e| e.to_string());
         let _ = tx.send(result).await;
@@ -63,6 +66,7 @@ pub fn load_column(
             // Phase 1: truncate — borrow, mutate, release
             {
                 let mut ms = miller_state_clone.borrow_mut();
+                ms.watchers.truncate(depth);
                 while ms.columns.len() > depth {
                     if let Some(col) = ms.columns.pop() {
                         ms.columns_box.remove(&col);
@@ -85,6 +89,29 @@ pub fn load_column(
                         let mut ms = miller_state_clone.borrow_mut();
                         ms.columns_box.append(&col);
                         ms.columns.push(col);
+                    }
+
+                    // Phase 4: start inotify watcher for live refresh
+                    let (watch_tx, watch_rx) = async_channel::bounded::<std::path::PathBuf>(16);
+                    if let Ok(watcher) = crate::fs::watcher::watch_dir(path.clone(), watch_tx) {
+                        let ms2 = miller_state_clone.clone();
+                        let state2 = app_state_clone.clone();
+                        let rt2 = rt_clone.clone();
+                        let watch_path = path.clone();
+                        {
+                            let mut ms = miller_state_clone.borrow_mut();
+                            ms.watchers.push(watcher);
+                        }
+                        glib::spawn_future_local(async move {
+                            while watch_rx.recv().await.is_ok() {
+                                // Drain buffered events
+                                while watch_rx.try_recv().is_ok() {}
+                                // Debounce 200ms
+                                glib::timeout_future(std::time::Duration::from_millis(200)).await;
+                                load_column(ms2.clone(), state2.clone(), rt2.clone(), watch_path.clone(), depth);
+                                break; // load_column starts a new watcher
+                            }
+                        });
                     }
                 }
                 Err(e) => {
