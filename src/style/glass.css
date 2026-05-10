@@ -28,6 +28,7 @@ window {
 .glass-toolbar {
   background-color: @mist-toolbar-bg;
   border-bottom: 1px solid @mist-border;
+  margin-bottom: 6px;
 }
 
 /* Miller column */
