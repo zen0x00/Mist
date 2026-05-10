@@ -138,19 +138,13 @@ pub fn build_column(
                     // File selected: show preview as next column
                     let preview_box = super::preview::build_preview(entry, rt.clone());
                     let mut ms = miller_state.borrow_mut();
-                    // Remove columns past current depth
+                    // Remove any columns beyond current depth (old previews or sub-dirs)
                     while ms.columns.len() > depth + 1 {
                         if let Some(col) = ms.columns.pop() {
                             ms.columns_box.remove(&col);
                         }
                     }
-                    // Remove existing preview at depth+1 if any
-                    if ms.columns.len() == depth + 1 {
-                        if let Some(old) = ms.columns.pop() {
-                            ms.columns_box.remove(&old);
-                        }
-                    }
-                    // Add preview
+                    // Add preview at depth+1
                     ms.columns_box.append(&preview_box);
                     ms.columns.push(preview_box);
                 }
