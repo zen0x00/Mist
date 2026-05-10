@@ -11,6 +11,9 @@ pub struct AppState {
     pub selection: Option<PathBuf>,
     pub search_active: bool,
     pub show_hidden: bool,
+    /// Called whenever the current path changes (back, forward, or direct navigate).
+    /// Args: (new_path, can_go_back, can_go_forward)
+    pub on_navigate: Option<Box<dyn Fn(&PathBuf, bool, bool)>>,
 }
 
 impl AppState {
@@ -23,6 +26,7 @@ impl AppState {
             selection: None,
             search_active: false,
             show_hidden: false,
+            on_navigate: None,
         }
     }
 
@@ -32,12 +36,14 @@ impl AppState {
         self.history_index = self.history.len() - 1;
         self.current_path = path;
         self.selection = None;
+        self.fire_navigate();
     }
 
     pub fn go_back(&mut self) -> Option<PathBuf> {
         if self.history_index > 0 {
             self.history_index -= 1;
             self.current_path = self.history[self.history_index].clone();
+            self.fire_navigate();
             Some(self.current_path.clone())
         } else {
             None
@@ -48,9 +54,16 @@ impl AppState {
         if self.history_index + 1 < self.history.len() {
             self.history_index += 1;
             self.current_path = self.history[self.history_index].clone();
+            self.fire_navigate();
             Some(self.current_path.clone())
         } else {
             None
+        }
+    }
+
+    fn fire_navigate(&self) {
+        if let Some(cb) = &self.on_navigate {
+            cb(&self.current_path, self.can_go_back(), self.can_go_forward());
         }
     }
 
