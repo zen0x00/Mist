@@ -381,29 +381,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "files-app"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "cairo-rs",
- "flate2",
- "gdk-pixbuf",
- "gdk4",
- "gio",
- "glib",
- "gtk4",
- "libadwaita",
- "notify",
- "tar",
- "tempfile",
- "tokio",
- "tracing",
- "tracing-subscriber",
- "trash",
- "zip",
-]
-
-[[package]]
 name = "filetime"
 version = "0.2.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1099,6 +1076,29 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "mist"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "cairo-rs",
+ "flate2",
+ "gdk-pixbuf",
+ "gdk4",
+ "gio",
+ "glib",
+ "gtk4",
+ "libadwaita",
+ "notify",
+ "tar",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+ "trash",
+ "zip",
 ]
 
 [[package]]

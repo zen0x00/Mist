@@ -1,14 +1,14 @@
 [package]
-name = "files-app"
+name = "mist"
 version = "0.1.0"
 edition = "2021"
 
 [lib]
-name = "files_app"
+name = "mist"
 path = "src/lib.rs"
 
 [[bin]]
-name = "files-app"
+name = "mist"
 path = "src/main.rs"
 
 [dependencies]

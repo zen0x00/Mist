@@ -13,7 +13,7 @@ pub fn build_window(app: &adw::Application, rt: Arc<Runtime>) {
     let state: State = Rc::new(RefCell::new(AppState::new()));
 
     let window = adw::ApplicationWindow::new(app);
-    window.set_title(Some("Files"));
+    window.set_title(Some("Mist"));
     window.set_default_size(1200, 750);
 
     let root = GtkBox::new(Orientation::Vertical, 0);

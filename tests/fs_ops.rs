@@ -5,7 +5,7 @@ async fn rename_file() {
     std::fs::write(&src, b"hello").unwrap();
     let dst = tmp.path().join("renamed.txt");
 
-    files_app::fs::ops::rename(&src, &dst).await.unwrap();
+    mist::fs::ops::rename(&src, &dst).await.unwrap();
 
     assert!(!src.exists());
     assert!(dst.exists());
@@ -16,7 +16,7 @@ async fn create_directory() {
     let tmp = tempfile::tempdir().unwrap();
     let new_dir = tmp.path().join("new_folder");
 
-    files_app::fs::ops::create_dir(&new_dir).await.unwrap();
+    mist::fs::ops::create_dir(&new_dir).await.unwrap();
 
     assert!(new_dir.is_dir());
 }
@@ -29,7 +29,7 @@ async fn rename_conflict_returns_error() {
     std::fs::write(&src, b"a").unwrap();
     std::fs::write(&dst, b"b").unwrap();
 
-    let result = files_app::fs::ops::rename(&src, &dst).await;
+    let result = mist::fs::ops::rename(&src, &dst).await;
     assert!(result.is_err());
 }
 
@@ -39,7 +39,7 @@ async fn delete_permanently_file() {
     let file = tmp.path().join("to_delete.txt");
     std::fs::write(&file, b"bye").unwrap();
 
-    files_app::fs::ops::delete_permanently(&file).await.unwrap();
+    mist::fs::ops::delete_permanently(&file).await.unwrap();
 
     assert!(!file.exists());
 }

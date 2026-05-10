@@ -1,10 +1,10 @@
 [Desktop Entry]
-Name=Files
+Name=Mist
 Comment=File Manager
-Exec=files-app %U
+Exec=mist %U
 Icon=system-file-manager
 Terminal=false
 Type=Application
 Categories=System;FileManager;
 MimeType=inode/directory;
-StartupWMClass=com.filesapp.Files
+StartupWMClass=app.mist.Mist

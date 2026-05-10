@@ -6,7 +6,7 @@ async fn watcher_detects_file_creation() {
     let tmp = tempfile::tempdir().unwrap();
     let (tx, rx) = async_channel::bounded::<PathBuf>(16);
 
-    let _watcher = files_app::fs::watcher::watch_dir(tmp.path().to_path_buf(), tx).unwrap();
+    let _watcher = mist::fs::watcher::watch_dir(tmp.path().to_path_buf(), tx).unwrap();
 
     // Create a file
     let file_path = tmp.path().join("test.txt");
