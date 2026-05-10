@@ -86,7 +86,8 @@ pub fn build_column(
         let miller_state = miller_state.clone();
         let rt = rt.clone();
 
-        list.connect_row_activated(move |_, row| {
+        list.connect_row_selected(move |_, row| {
+            let row = match row { Some(r) => r, None => return };
             let index = row.index() as usize;
             if let Some(entry) = entries.get(index) {
                 app_state.borrow_mut().navigate(entry.path.clone());
