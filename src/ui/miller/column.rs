@@ -90,6 +90,41 @@ pub fn build_column(
             let index = row.index() as usize;
             if let Some(entry) = entries.get(index) {
                 app_state.borrow_mut().navigate(entry.path.clone());
+                // Check if file is a supported archive
+                let ext = entry.path.extension()
+                    .and_then(|e| e.to_str())
+                    .unwrap_or("")
+                    .to_lowercase();
+                if matches!(ext.as_str(), "zip") {
+                    let path = entry.path.clone();
+                    let (tx, rx) = async_channel::bounded(1);
+                    rt.spawn(async move {
+                        let result = crate::fs::archives::list_archive(&path)
+                            .await
+                            .map_err(|e| e.to_string());
+                        let _ = tx.send(result).await;
+                    });
+                    let ms = miller_state.clone();
+                    let state = app_state.clone();
+                    let rt2 = rt.clone();
+                    let d = depth;
+                    glib::spawn_future_local(async move {
+                        if let Ok(Ok(entries)) = rx.recv().await {
+                            let mut ms_mut = ms.borrow_mut();
+                            while ms_mut.columns.len() > d + 1 {
+                                if let Some(col) = ms_mut.columns.pop() {
+                                    ms_mut.columns_box.remove(&col);
+                                }
+                            }
+                            drop(ms_mut);
+                            let col = build_column(entries, state, ms.clone(), rt2, d + 1);
+                            let mut ms_mut = ms.borrow_mut();
+                            ms_mut.columns_box.append(&col);
+                            ms_mut.columns.push(col);
+                        }
+                    });
+                    return;
+                }
                 if entry.is_dir {
                     super::load_column(
                         miller_state.clone(),
