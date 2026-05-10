@@ -103,13 +103,13 @@ pub fn load_column(
                             ms.watchers.push(watcher);
                         }
                         glib::spawn_future_local(async move {
-                            while watch_rx.recv().await.is_ok() {
+                            if watch_rx.recv().await.is_ok() {
                                 // Drain buffered events
                                 while watch_rx.try_recv().is_ok() {}
                                 // Debounce 200ms
                                 glib::timeout_future(std::time::Duration::from_millis(200)).await;
+                                // load_column starts a new watcher for subsequent changes
                                 load_column(ms2.clone(), state2.clone(), rt2.clone(), watch_path.clone(), depth);
-                                break; // load_column starts a new watcher
                             }
                         });
                     }
