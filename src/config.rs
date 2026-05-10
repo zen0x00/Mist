@@ -140,28 +140,75 @@ fn write_default_config(path: &PathBuf) -> std::io::Result<()> {
     std::fs::write(path, DEFAULT_CONFIG)
 }
 
-const DEFAULT_CONFIG: &str = r#"# Mist configuration
-# All changes take effect on next launch.
+const DEFAULT_CONFIG: &str = r#"# Mist configuration — all changes take effect on next launch.
+# Full documentation: see README.md or https://github.com/zen0x/mist
 
 [ui]
-column_width  = 220   # px — width of each miller column
-preview_width = 300   # px — width of the preview pane
-sidebar_width = 180   # px — width of the sidebar
+# Width of each Miller column in pixels.
+# Increase if your filenames are long.
+column_width  = 220
+
+# Width of the preview pane in pixels.
+# The preview shows image thumbnails, text content, or file metadata.
+preview_width = 300
+
+# Width of the left sidebar in pixels.
+# Contains Places (Home, Desktop, Downloads, Documents),
+# XDG bookmarks, and mounted devices.
+sidebar_width = 180
+
 
 [theme]
-# Glassmorphism alpha values (0.0 = fully transparent, 1.0 = fully opaque)
-# Tweak these to control how "glassy" each surface looks.
-panel_alpha      = 0.12   # generic glass panels
-sidebar_alpha    = 0.18   # sidebar (slightly more opaque)
-toolbar_alpha    = 0.14   # top toolbar
-column_alpha     = 0.10   # miller columns
-preview_alpha    = 0.08   # preview pane
-status_bar_alpha = 0.16   # bottom status bar
+# ── Surface backgrounds ────────────────────────────────────────────────────────
+#
+# Each surface has its own alpha so you can layer glass effects.
+# All values are 0.0 (invisible) → 1.0 (fully opaque).
+# For strong glassmorphism, keep all values below 0.25.
 
-border_alpha     = 0.08   # divider lines between panels
-row_hover_alpha  = 0.07   # row hover highlight
-accent_alpha     = 0.25   # selected row accent overlay
-shadow_alpha     = 0.30   # drop shadow depth
+# Generic glass panel.
+panel_alpha = 0.12
 
-border_radius    = 6      # px — corner radius on rows and panels
+# Sidebar — slightly more opaque so it reads as a separate layer.
+sidebar_alpha = 0.18
+
+# Top toolbar (back/forward buttons, breadcrumb path, search box).
+toolbar_alpha = 0.14
+
+# Each Miller column. Lower values let the blur behind show through more.
+column_alpha = 0.10
+
+# Preview pane — lightest surface so file content stands out.
+preview_alpha = 0.08
+
+# Bottom status bar strip.
+status_bar_alpha = 0.16
+
+
+# ── Interactive states ─────────────────────────────────────────────────────────
+
+# Divider lines between panels and columns.
+# Very low values (0.05–0.10) give a barely-there frosted separation.
+border_alpha = 0.08
+
+# Row highlight on mouse hover.
+# Subtle values (0.05–0.10) avoid distracting from the glass look.
+row_hover_alpha = 0.07
+
+# Selected row accent overlay. Uses your system accent color (from Adwaita).
+# 0.20–0.35 is a good range — enough to see selection without overpowering the glass.
+accent_alpha = 0.25
+
+# Drop shadow depth rendered behind panels.
+# Higher values (0.4–0.6) add perceived depth. Lower for a flatter look.
+shadow_alpha = 0.30
+
+
+# ── Shape ─────────────────────────────────────────────────────────────────────
+
+# Corner radius in pixels applied to rows and panels.
+# 0  = sharp, flat, no rounding
+# 6  = default, subtle softening
+# 12 = rounder, modern card look
+# 20 = pill-shaped rows
+border_radius = 6
 "#;
