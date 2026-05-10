@@ -11,21 +11,14 @@ fn load_css(config: &mist::config::Config) {
     let display = gdk4::Display::default()
         .expect("GDK display unavailable — is a compositor running?");
 
-    // Inject theme variables first (lower priority) so glass.css can override
-    let theme_provider = gtk4::CssProvider::new();
-    theme_provider.load_from_string(&config.generate_css());
+    // @define-color is scoped per CssProvider — merge into one provider so
+    // glass.css can reference the generated @mist-* named colors.
+    let combined = format!("{}\n{}", config.generate_css(), include_str!("style/glass.css"));
+    let provider = gtk4::CssProvider::new();
+    provider.load_from_string(&combined);
     gtk4::style_context_add_provider_for_display(
         &display,
-        &theme_provider,
-        gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION - 1,
-    );
-
-    // Load static glass.css (references @mist-* colors and --mist-* vars)
-    let glass_provider = gtk4::CssProvider::new();
-    glass_provider.load_from_string(include_str!("style/glass.css"));
-    gtk4::style_context_add_provider_for_display(
-        &display,
-        &glass_provider,
+        &provider,
         gtk4::STYLE_PROVIDER_PRIORITY_APPLICATION,
     );
 }

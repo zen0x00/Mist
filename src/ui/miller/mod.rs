@@ -50,8 +50,9 @@ pub fn load_column(
     let (tx, rx) = async_channel::bounded::<Result<Vec<FileEntry>, String>>(1);
 
     let path_for_spawn = path.clone();
+    let show_hidden = app_state.borrow().show_hidden;
     rt.spawn(async move {
-        let result = crate::fs::listing::list_dir(path_for_spawn)
+        let result = crate::fs::listing::list_dir(path_for_spawn, show_hidden)
             .await
             .map_err(|e| e.to_string());
         let _ = tx.send(result).await;

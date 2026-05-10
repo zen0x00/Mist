@@ -10,6 +10,7 @@ pub struct AppState {
     pub history_index: usize,
     pub selection: Option<PathBuf>,
     pub search_active: bool,
+    pub show_hidden: bool,
 }
 
 impl AppState {
@@ -21,6 +22,7 @@ impl AppState {
             current_path: home,
             selection: None,
             search_active: false,
+            show_hidden: false,
         }
     }
 
@@ -58,6 +60,11 @@ impl AppState {
 
     pub fn can_go_forward(&self) -> bool {
         self.history_index + 1 < self.history.len()
+    }
+
+    pub fn toggle_hidden(&mut self) -> bool {
+        self.show_hidden = !self.show_hidden;
+        self.show_hidden
     }
 }
 

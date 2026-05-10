@@ -152,5 +152,29 @@ pub fn build_window(app: &adw::Application, rt: Arc<Runtime>) {
         });
     }
 
+    // Ctrl+H — toggle hidden files
+    {
+        let state = state.clone();
+        let miller_state_ref = miller_widget.miller_state.clone();
+        let rt = rt.clone();
+        let controller = gtk4::EventControllerKey::new();
+        controller.connect_key_pressed(move |_, key, _, mods| {
+            if key == gdk4::Key::h && mods == gdk4::ModifierType::CONTROL_MASK {
+                let path = state.borrow().current_path.clone();
+                state.borrow_mut().toggle_hidden();
+                super::miller::load_column(
+                    miller_state_ref.clone(),
+                    state.clone(),
+                    rt.clone(),
+                    path,
+                    0,
+                );
+                return glib::Propagation::Stop;
+            }
+            glib::Propagation::Proceed
+        });
+        window.add_controller(controller);
+    }
+
     window.present();
 }

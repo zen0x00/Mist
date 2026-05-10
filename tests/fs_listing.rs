@@ -3,7 +3,7 @@ use std::path::PathBuf;
 #[tokio::test]
 async fn lists_home_directory() {
     let home = std::env::var("HOME").unwrap();
-    let entries = mist::fs::listing::list_dir(PathBuf::from(home))
+    let entries = mist::fs::listing::list_dir(PathBuf::from(home), false)
         .await
         .unwrap();
     assert!(!entries.is_empty());
@@ -12,7 +12,7 @@ async fn lists_home_directory() {
 #[tokio::test]
 async fn entries_have_correct_is_dir() {
     let tmp = std::env::temp_dir();
-    let entries = mist::fs::listing::list_dir(tmp).await.unwrap();
+    let entries = mist::fs::listing::list_dir(tmp, false).await.unwrap();
     for e in &entries {
         assert_eq!(e.is_dir, e.path.is_dir(), "is_dir mismatch for {:?}", e.path);
     }
@@ -21,7 +21,7 @@ async fn entries_have_correct_is_dir() {
 #[tokio::test]
 async fn nonexistent_path_returns_error() {
     let result = mist::fs::listing::list_dir(
-        PathBuf::from("/nonexistent/path/xyz_does_not_exist")
+        PathBuf::from("/nonexistent/path/xyz_does_not_exist"), false,
     ).await;
     assert!(result.is_err());
 }
@@ -33,7 +33,7 @@ async fn dirs_sorted_before_files() {
     std::fs::write(tmp.path().join("aaa_file.txt"), b"").unwrap();
     std::fs::create_dir(tmp.path().join("zzz_dir")).unwrap();
 
-    let entries = mist::fs::listing::list_dir(tmp.path().to_path_buf())
+    let entries = mist::fs::listing::list_dir(tmp.path().to_path_buf(), false)
         .await
         .unwrap();
 

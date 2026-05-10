@@ -1,14 +1,13 @@
 use std::path::PathBuf;
 use crate::fs::FileEntry;
 
-pub async fn list_dir(path: PathBuf) -> Result<Vec<FileEntry>, std::io::Error> {
+pub async fn list_dir(path: PathBuf, show_hidden: bool) -> Result<Vec<FileEntry>, std::io::Error> {
     tokio::task::spawn_blocking(move || {
         let mut entries = Vec::new();
         for entry in std::fs::read_dir(&path)? {
             let entry = entry?;
             let name = entry.file_name().to_string_lossy().into_owned();
-            // Skip hidden files
-            if name.starts_with('.') {
+            if !show_hidden && name.starts_with('.') {
                 continue;
             }
             let file_type = entry.file_type()?;
