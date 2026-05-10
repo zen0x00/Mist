@@ -1,11 +1,14 @@
 use gtk4::prelude::*;
 use gtk4::{Box as GtkBox, Label, Orientation, Picture, ScrolledWindow, TextBuffer, TextView, WrapMode};
+use std::sync::Arc;
+use tokio::runtime::Runtime;
 use crate::fs::FileEntry;
 use glib;
+use async_channel;
 
 const TEXT_SIZE_LIMIT: u64 = 2 * 1024 * 1024; // 2 MB
 
-pub fn build_preview(entry: &FileEntry) -> GtkBox {
+pub fn build_preview(entry: &FileEntry, rt: Arc<Runtime>) -> GtkBox {
     let pane = GtkBox::new(Orientation::Vertical, 12);
     pane.add_css_class("preview-pane");
     pane.set_width_request(300);
@@ -28,7 +31,7 @@ pub fn build_preview(entry: &FileEntry) -> GtkBox {
         show_image(&pane, entry);
     } else if is_text(&ext) {
         if entry.size <= TEXT_SIZE_LIMIT {
-            show_text(&pane, entry);
+            show_text(&pane, entry, rt);
         } else {
             show_metadata(&pane, entry);
             let note = Label::new(Some("File too large to preview (> 2 MB)"));
@@ -63,18 +66,24 @@ fn show_image(pane: &GtkBox, entry: &FileEntry) {
     append_metadata_labels(pane, entry);
 }
 
-fn show_text(pane: &GtkBox, entry: &FileEntry) {
+fn show_text(pane: &GtkBox, entry: &FileEntry, rt: Arc<Runtime>) {
     let path = entry.path.clone();
     let pane_clone = pane.clone();
     let entry_clone = entry.clone();
 
-    glib::spawn_future_local(async move {
+    let (tx, rx) = async_channel::bounded::<String>(1);
+    rt.spawn(async move {
         let content = tokio::task::spawn_blocking(move || {
             std::fs::read_to_string(&path)
                 .unwrap_or_else(|e| format!("(could not read file: {})", e))
         })
         .await
         .unwrap_or_else(|_| "(read error)".to_string());
+        let _ = tx.send(content).await;
+    });
+
+    glib::spawn_future_local(async move {
+        let content = rx.recv().await.unwrap_or_else(|_| "(read error)".to_string());
 
         let buffer = TextBuffer::new(None);
         buffer.set_text(&content);

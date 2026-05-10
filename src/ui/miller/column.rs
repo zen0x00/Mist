@@ -136,7 +136,7 @@ pub fn build_column(
                     );
                 } else {
                     // File selected: show preview as next column
-                    let preview_box = super::preview::build_preview(entry);
+                    let preview_box = super::preview::build_preview(entry, rt.clone());
                     let mut ms = miller_state.borrow_mut();
                     // Remove columns past current depth
                     while ms.columns.len() > depth + 1 {
