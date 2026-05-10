@@ -11,7 +11,6 @@ const TEXT_SIZE_LIMIT: u64 = 2 * 1024 * 1024; // 2 MB
 pub fn build_preview(entry: &FileEntry, rt: Arc<Runtime>) -> GtkBox {
     let pane = GtkBox::new(Orientation::Vertical, 12);
     pane.add_css_class("preview-pane");
-    pane.set_width_request(300);
     pane.set_vexpand(true);
 
     if entry.is_broken_symlink {

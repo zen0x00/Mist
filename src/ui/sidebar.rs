@@ -11,7 +11,6 @@ pub struct SidebarSignals {
 pub fn build_sidebar(state: State) -> (GtkBox, SidebarSignals) {
     let sidebar = GtkBox::new(Orientation::Vertical, 0);
     sidebar.add_css_class("sidebar");
-    sidebar.set_width_request(180);
 
     let scroll = ScrolledWindow::new();
     scroll.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);

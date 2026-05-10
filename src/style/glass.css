@@ -3,61 +3,64 @@ window {
   background-color: transparent;
 }
 
-/* Glass panel base — used on sidebar, columns, toolbar */
+/* Glass panel base */
 .glass-panel {
-  background-color: alpha(@window_bg_color, 0.12);
-  border: 1px solid alpha(@window_fg_color, 0.10);
-  box-shadow: 0 8px 32px alpha(black, 0.30),
+  background-color: @mist-panel-bg;
+  border: 1px solid @mist-border;
+  box-shadow: 0 8px 32px @mist-shadow,
               inset 0 1px 0 alpha(white, 0.08);
 }
 
-/* Selected item inside a glass panel */
 .glass-panel row:selected,
 .glass-panel .selected {
-  background-color: alpha(@accent_color, 0.25);
-  border-radius: 6px;
+  background-color: @mist-selected;
+  border-radius: var(--mist-border-radius);
 }
 
-/* Sidebar — slightly more opaque than columns */
+/* Sidebar */
 .sidebar {
-  background-color: alpha(@window_bg_color, 0.18);
-  border-right: 1px solid alpha(@window_fg_color, 0.08);
+  background-color: @mist-sidebar-bg;
+  border-right: 1px solid @mist-border;
+  min-width: var(--mist-sidebar-width);
 }
 
 /* Toolbar */
 .glass-toolbar {
-  background-color: alpha(@window_bg_color, 0.14);
-  border-bottom: 1px solid alpha(@window_fg_color, 0.08);
+  background-color: @mist-toolbar-bg;
+  border-bottom: 1px solid @mist-border;
 }
 
 /* Miller column */
 .miller-column {
-  background-color: alpha(@window_bg_color, 0.10);
-  border-right: 1px solid alpha(@window_fg_color, 0.07);
+  background-color: @mist-column-bg;
+  border-right: 1px solid @mist-border;
+  min-width: var(--mist-column-width);
+  max-width: var(--mist-column-width);
 }
 
 /* File row */
 .file-row {
   padding: 4px 10px;
-  border-radius: 6px;
+  border-radius: var(--mist-border-radius);
 }
 .file-row:hover {
-  background-color: alpha(@window_fg_color, 0.07);
+  background-color: @mist-hover;
 }
 .file-row.selected {
-  background-color: alpha(@accent_color, 0.25);
+  background-color: @mist-selected;
 }
 
 /* Preview pane */
 .preview-pane {
-  background-color: alpha(@window_bg_color, 0.08);
+  background-color: @mist-preview-bg;
   padding: 16px;
+  min-width: var(--mist-preview-width);
 }
 
 /* Status bar */
 .status-bar {
-  background-color: alpha(@window_bg_color, 0.16);
-  border-top: 1px solid alpha(@window_fg_color, 0.08);
+  background-color: @mist-status-bg;
+  border-top: 1px solid @mist-border;
   padding: 4px 12px;
   font-size: 0.85em;
 }
