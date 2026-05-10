@@ -1,5 +1,7 @@
 use gtk4::prelude::*;
-use gtk4::{Entry, Label, MessageDialog, ResponseType, Window};
+use gtk4::{Box as GtkBox, Button, Entry, Label, Orientation, Window};
+use libadwaita as adw;
+use adw::prelude::*;
 use std::path::PathBuf;
 use crate::fs::FileEntry;
 
@@ -10,17 +12,9 @@ pub async fn show_rename_dialog(
 ) -> Option<String> {
     let (tx, rx) = async_channel::bounded::<Option<String>>(1);
 
-    let dialog = gtk4::Dialog::new();
-    dialog.set_title(Some("Rename"));
-    dialog.set_transient_for(Some(parent));
-    dialog.set_modal(true);
-
-    let content = dialog.content_area();
-    content.set_spacing(8);
-    content.set_margin_start(16);
-    content.set_margin_end(16);
-    content.set_margin_top(12);
-    content.set_margin_bottom(12);
+    let dialog = input_window("Rename", Some(parent), 320);
+    let content = dialog_content_box();
+    dialog.set_child(Some(&content));
 
     let lbl = Label::new(Some("New name:"));
     lbl.set_halign(gtk4::Align::Start);
@@ -31,22 +25,40 @@ pub async fn show_rename_dialog(
     entry.select_region(0, -1);
     content.append(&entry);
 
-    dialog.add_button("Cancel", ResponseType::Cancel);
-    dialog.add_button("Rename", ResponseType::Accept);
-    dialog.set_default_response(ResponseType::Accept);
+    let btn_row = button_row();
+    content.append(&btn_row);
+
+    let cancel_btn = Button::with_label("Cancel");
+    let accept_btn = Button::with_label("Rename");
+    accept_btn.add_css_class("suggested-action");
+    btn_row.append(&cancel_btn);
+    btn_row.append(&accept_btn);
 
     {
-        let entry = entry.clone();
+        let dialog = dialog.clone();
         let tx = tx.clone();
-        dialog.connect_response(move |dlg, response| {
-            let result = if response == ResponseType::Accept {
-                let text = entry.text().to_string();
-                if text.is_empty() { None } else { Some(text) }
-            } else {
-                None
-            };
-            let _ = tx.try_send(result);
-            dlg.close();
+        cancel_btn.connect_clicked(move |_| {
+            let _ = tx.try_send(None);
+            dialog.close();
+        });
+    }
+    {
+        let dialog = dialog.clone();
+        let tx = tx.clone();
+        let entry = entry.clone();
+        accept_btn.connect_clicked(move |_| {
+            let text = entry.text().to_string();
+            let _ = tx.try_send(if text.is_empty() { None } else { Some(text) });
+            dialog.close();
+        });
+    }
+    {
+        let dialog = dialog.clone();
+        let tx = tx.clone();
+        entry.connect_activate(move |e| {
+            let text = e.text().to_string();
+            let _ = tx.try_send(if text.is_empty() { None } else { Some(text) });
+            dialog.close();
         });
     }
 
@@ -58,17 +70,9 @@ pub async fn show_rename_dialog(
 pub async fn show_new_folder_dialog(parent: &impl IsA<Window>) -> Option<String> {
     let (tx, rx) = async_channel::bounded::<Option<String>>(1);
 
-    let dialog = gtk4::Dialog::new();
-    dialog.set_title(Some("New Folder"));
-    dialog.set_transient_for(Some(parent));
-    dialog.set_modal(true);
-
-    let content = dialog.content_area();
-    content.set_spacing(8);
-    content.set_margin_start(16);
-    content.set_margin_end(16);
-    content.set_margin_top(12);
-    content.set_margin_bottom(12);
+    let dialog = input_window("New Folder", Some(parent), 320);
+    let content = dialog_content_box();
+    dialog.set_child(Some(&content));
 
     let lbl = Label::new(Some("Folder name:"));
     lbl.set_halign(gtk4::Align::Start);
@@ -79,22 +83,40 @@ pub async fn show_new_folder_dialog(parent: &impl IsA<Window>) -> Option<String>
     entry.select_region(0, -1);
     content.append(&entry);
 
-    dialog.add_button("Cancel", ResponseType::Cancel);
-    dialog.add_button("Create", ResponseType::Accept);
-    dialog.set_default_response(ResponseType::Accept);
+    let btn_row = button_row();
+    content.append(&btn_row);
+
+    let cancel_btn = Button::with_label("Cancel");
+    let accept_btn = Button::with_label("Create");
+    accept_btn.add_css_class("suggested-action");
+    btn_row.append(&cancel_btn);
+    btn_row.append(&accept_btn);
 
     {
-        let entry = entry.clone();
+        let dialog = dialog.clone();
         let tx = tx.clone();
-        dialog.connect_response(move |dlg, response| {
-            let result = if response == ResponseType::Accept {
-                let text = entry.text().to_string();
-                if text.is_empty() { None } else { Some(text) }
-            } else {
-                None
-            };
-            let _ = tx.try_send(result);
-            dlg.close();
+        cancel_btn.connect_clicked(move |_| {
+            let _ = tx.try_send(None);
+            dialog.close();
+        });
+    }
+    {
+        let dialog = dialog.clone();
+        let tx = tx.clone();
+        let entry = entry.clone();
+        accept_btn.connect_clicked(move |_| {
+            let text = entry.text().to_string();
+            let _ = tx.try_send(if text.is_empty() { None } else { Some(text) });
+            dialog.close();
+        });
+    }
+    {
+        let dialog = dialog.clone();
+        let tx = tx.clone();
+        entry.connect_activate(move |e| {
+            let text = e.text().to_string();
+            let _ = tx.try_send(if text.is_empty() { None } else { Some(text) });
+            dialog.close();
         });
     }
 
@@ -104,37 +126,33 @@ pub async fn show_new_folder_dialog(parent: &impl IsA<Window>) -> Option<String>
 
 /// Confirms delete. Returns true if user confirmed.
 pub async fn confirm_delete(
-    parent: &impl IsA<Window>,
+    parent: &impl IsA<gtk4::Widget>,
     name: &str,
     permanent: bool,
 ) -> bool {
-    let (tx, rx) = async_channel::bounded::<bool>(1);
-
-    let msg = if permanent {
-        format!("Permanently delete \"{}\"? This cannot be undone.", name)
+    let heading = if permanent { "Delete Permanently?" } else { "Move to Trash?" };
+    let body = if permanent {
+        format!("\"{}\" will be permanently deleted and cannot be recovered.", name)
     } else {
-        format!("Move \"{}\" to Trash?", name)
+        format!("\"{}\" will be moved to the Trash.", name)
     };
+    let action_label = if permanent { "Delete" } else { "Move to Trash" };
 
-    let dialog = MessageDialog::new(
-        Some(parent),
-        gtk4::DialogFlags::MODAL,
-        gtk4::MessageType::Warning,
-        gtk4::ButtonsType::None,
-        &msg,
-    );
+    let alert = adw::AlertDialog::builder()
+        .heading(heading)
+        .body(body)
+        .build();
+    alert.add_response("cancel", "Cancel");
+    alert.add_response("confirm", action_label);
+    alert.set_response_appearance("confirm", adw::ResponseAppearance::Destructive);
+    alert.set_default_response(Some("cancel"));
+    alert.set_close_response("cancel");
 
-    dialog.add_button("Cancel", ResponseType::Cancel);
-    let del_label = if permanent { "Delete Permanently" } else { "Move to Trash" };
-    let del_btn = dialog.add_button(del_label, ResponseType::Accept);
-    del_btn.add_css_class("destructive-action");
-
-    dialog.connect_response(move |dlg, response| {
-        let _ = tx.try_send(response == ResponseType::Accept);
-        dlg.close();
+    let (tx, rx) = async_channel::bounded::<bool>(1);
+    alert.connect_response(None, move |_, response| {
+        let _ = tx.try_send(response == "confirm");
     });
-
-    dialog.present();
+    alert.present(Some(parent));
     rx.recv().await.unwrap_or(false)
 }
 
@@ -144,100 +162,118 @@ pub struct BulkRenameResult {
 }
 
 pub async fn show_bulk_rename_dialog(
-    parent: &impl IsA<gtk4::Window>,
+    parent: &impl IsA<Window>,
     entries: Vec<FileEntry>,
 ) -> Vec<BulkRenameResult> {
     let (tx, rx) = async_channel::bounded::<Vec<BulkRenameResult>>(1);
 
-    let dialog = gtk4::Dialog::new();
-    dialog.set_title(Some("Bulk Rename"));
-    dialog.set_transient_for(Some(parent));
-    dialog.set_modal(true);
-    dialog.set_default_size(600, 400);
+    let dialog = input_window("Bulk Rename", Some(parent), 600);
+    dialog.set_default_size(600, 440);
+    let content = dialog_content_box();
+    dialog.set_child(Some(&content));
 
-    let content = dialog.content_area();
-    content.set_spacing(8);
-    content.set_margin_start(16);
-    content.set_margin_end(16);
-    content.set_margin_top(12);
-    content.set_margin_bottom(12);
-
-    // Pattern entry
-    let pattern_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
-    let pattern_lbl = gtk4::Label::new(Some("Pattern (use * for match):"));
-    let pattern_entry = gtk4::Entry::new();
+    let pattern_row = GtkBox::new(Orientation::Horizontal, 8);
+    pattern_row.append(&Label::new(Some("Pattern:")));
+    let pattern_entry = Entry::new();
     pattern_entry.set_hexpand(true);
-    pattern_box.append(&pattern_lbl);
-    pattern_box.append(&pattern_entry);
-    content.append(&pattern_box);
+    pattern_row.append(&pattern_entry);
+    content.append(&pattern_row);
 
-    let replace_box = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
-    let replace_lbl = gtk4::Label::new(Some("Replace with:"));
-    let replace_entry = gtk4::Entry::new();
+    let replace_row = GtkBox::new(Orientation::Horizontal, 8);
+    replace_row.append(&Label::new(Some("Replace with:")));
+    let replace_entry = Entry::new();
     replace_entry.set_hexpand(true);
-    replace_box.append(&replace_lbl);
-    replace_box.append(&replace_entry);
-    content.append(&replace_box);
+    replace_row.append(&replace_entry);
+    content.append(&replace_row);
 
-    // File list preview
     let list_store = gtk4::StringList::new(&[]);
     for e in &entries {
         list_store.append(&e.name);
     }
-
     let factory = gtk4::SignalListItemFactory::new();
     factory.connect_setup(|_, item| {
         let item = item.downcast_ref::<gtk4::ListItem>().unwrap();
-        item.set_child(Some(&gtk4::Label::new(None)));
+        item.set_child(Some(&Label::new(None)));
     });
     factory.connect_bind(|_, item| {
         let item = item.downcast_ref::<gtk4::ListItem>().unwrap();
-        let label = item.child().unwrap().downcast::<gtk4::Label>().unwrap();
-        let obj = item.item().unwrap();
-        let string_obj = obj.downcast::<gtk4::StringObject>().unwrap();
+        let label = item.child().unwrap().downcast::<Label>().unwrap();
+        let string_obj = item.item().unwrap().downcast::<gtk4::StringObject>().unwrap();
         label.set_text(&string_obj.string());
     });
-
     let list_view = gtk4::ListView::new(
         Some(gtk4::SingleSelection::new(Some(list_store))),
         Some(factory),
     );
     let scroll = gtk4::ScrolledWindow::new();
     scroll.set_min_content_height(200);
+    scroll.set_vexpand(true);
     scroll.set_child(Some(&list_view));
     content.append(&scroll);
 
-    dialog.add_button("Cancel", gtk4::ResponseType::Cancel);
-    dialog.add_button("Apply", gtk4::ResponseType::Accept);
-    dialog.set_default_response(gtk4::ResponseType::Accept);
+    let btn_row = button_row();
+    content.append(&btn_row);
 
-    let entries_clone = entries.clone();
-    dialog.connect_response(move |dlg, response| {
-        let results = if response == gtk4::ResponseType::Accept {
+    let cancel_btn = Button::with_label("Cancel");
+    let apply_btn = Button::with_label("Apply");
+    apply_btn.add_css_class("suggested-action");
+    btn_row.append(&cancel_btn);
+    btn_row.append(&apply_btn);
+
+    {
+        let dialog = dialog.clone();
+        let tx = tx.clone();
+        cancel_btn.connect_clicked(move |_| {
+            let _ = tx.try_send(Vec::new());
+            dialog.close();
+        });
+    }
+    {
+        let dialog = dialog.clone();
+        let entries = entries.clone();
+        apply_btn.connect_clicked(move |_| {
             let pattern = pattern_entry.text().to_string();
             let replacement = replace_entry.text().to_string();
-            entries_clone
-                .iter()
-                .map(|e| {
-                    let new_name = if pattern.is_empty() {
-                        e.name.clone()
-                    } else {
-                        e.name.replace(&pattern, &replacement)
-                    };
-                    BulkRenameResult {
-                        original: e.path.clone(),
-                        new_name,
-                    }
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        let _ = tx.try_send(results);
-        dlg.close();
-    });
+            let results = entries.iter().map(|e| {
+                let new_name = if pattern.is_empty() {
+                    e.name.clone()
+                } else {
+                    e.name.replace(&pattern, &replacement)
+                };
+                BulkRenameResult { original: e.path.clone(), new_name }
+            }).collect();
+            let _ = tx.try_send(results);
+            dialog.close();
+        });
+    }
 
     dialog.present();
     rx.recv().await.unwrap_or_default()
 }
 
+fn input_window(title: &str, parent: Option<&impl IsA<Window>>, width: i32) -> gtk4::Window {
+    let win = gtk4::Window::new();
+    win.set_title(Some(title));
+    win.set_modal(true);
+    win.set_default_size(width, -1);
+    if let Some(p) = parent {
+        win.set_transient_for(Some(p));
+    }
+    win
+}
+
+fn dialog_content_box() -> GtkBox {
+    let b = GtkBox::new(Orientation::Vertical, 10);
+    b.set_margin_start(16);
+    b.set_margin_end(16);
+    b.set_margin_top(12);
+    b.set_margin_bottom(12);
+    b
+}
+
+fn button_row() -> GtkBox {
+    let row = GtkBox::new(Orientation::Horizontal, 8);
+    row.set_halign(gtk4::Align::End);
+    row.set_margin_top(4);
+    row
+}

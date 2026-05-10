@@ -1,5 +1,5 @@
 use gtk4::prelude::*;
-use gtk4::{Box as GtkBox, Button, Label, ListBox, ListBoxRow, Orientation, ResponseType, ScrolledWindow};
+use gtk4::{Box as GtkBox, Button, Label, ListBox, ListBoxRow, Orientation, ScrolledWindow};
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -234,24 +234,65 @@ fn show_context_menu(
         let popover_clone = popover.clone();
         rename_btn.connect_clicked(move |_| {
             popover_clone.popdown();
+
+            let win = gtk4::Window::new();
+            win.set_title(Some("Rename"));
+            win.set_modal(true);
+            win.set_default_size(320, -1);
+
+            let vbox = gtk4::Box::new(gtk4::Orientation::Vertical, 10);
+            vbox.set_margin_start(16);
+            vbox.set_margin_end(16);
+            vbox.set_margin_top(12);
+            vbox.set_margin_bottom(12);
+            win.set_child(Some(&vbox));
+
             let entry_widget = gtk4::Entry::new();
             entry_widget.set_text(&name);
-            let dialog = gtk4::Dialog::new();
-            dialog.set_title(Some("Rename"));
-            dialog.set_modal(true);
-            let content = dialog.content_area();
-            content.set_margin_start(12);
-            content.set_margin_end(12);
-            content.set_margin_top(8);
-            content.set_margin_bottom(8);
-            content.append(&entry_widget);
-            dialog.add_button("Cancel", ResponseType::Cancel);
-            dialog.add_button("Rename", ResponseType::Accept);
+            entry_widget.select_region(0, -1);
+            vbox.append(&entry_widget);
+
+            let btn_row = gtk4::Box::new(gtk4::Orientation::Horizontal, 8);
+            btn_row.set_halign(gtk4::Align::End);
+            let cancel_btn = Button::with_label("Cancel");
+            let rename_accept_btn = Button::with_label("Rename");
+            rename_accept_btn.add_css_class("suggested-action");
+            btn_row.append(&cancel_btn);
+            btn_row.append(&rename_accept_btn);
+            vbox.append(&btn_row);
+
             let path = path.clone();
             let rt = rt.clone();
-            dialog.connect_response(move |dlg, response| {
-                if response == ResponseType::Accept {
-                    let new_name = entry_widget.text().to_string();
+
+            {
+                let win = win.clone();
+                cancel_btn.connect_clicked(move |_| { win.close(); });
+            }
+            {
+                let win = win.clone();
+                let entry_widget2 = entry_widget.clone();
+                let path2 = path.clone();
+                let rt2 = rt.clone();
+                rename_accept_btn.connect_clicked(move |_| {
+                    let new_name = entry_widget2.text().to_string();
+                    if !new_name.is_empty() {
+                        let dst = path2.parent()
+                            .unwrap_or(std::path::Path::new("/"))
+                            .join(&new_name);
+                        let src = path2.clone();
+                        rt2.spawn(async move {
+                            if let Err(e) = crate::fs::ops::rename(&src, &dst).await {
+                                tracing::warn!("Rename failed: {}", e);
+                            }
+                        });
+                    }
+                    win.close();
+                });
+            }
+            {
+                let win = win.clone();
+                entry_widget.connect_activate(move |e| {
+                    let new_name = e.text().to_string();
                     if !new_name.is_empty() {
                         let dst = path.parent()
                             .unwrap_or(std::path::Path::new("/"))
@@ -263,10 +304,11 @@ fn show_context_menu(
                             }
                         });
                     }
-                }
-                dlg.close();
-            });
-            dialog.present();
+                    win.close();
+                });
+            }
+
+            win.present();
         });
     }
 
@@ -274,32 +316,31 @@ fn show_context_menu(
 }
 
 async fn confirm_delete_simple(name: &str, permanent: bool) -> bool {
-    let (tx, rx) = async_channel::bounded::<bool>(1);
+    use libadwaita as adw;
+    use adw::prelude::*;
 
-    let msg = if permanent {
-        format!("Permanently delete \"{}\"? This cannot be undone.", name)
+    let heading = if permanent { "Delete Permanently?" } else { "Move to Trash?" };
+    let body = if permanent {
+        format!("\"{}\" will be permanently deleted and cannot be recovered.", name)
     } else {
-        format!("Move \"{}\" to Trash?", name)
+        format!("\"{}\" will be moved to the Trash.", name)
     };
+    let action_label = if permanent { "Delete" } else { "Move to Trash" };
 
-    let dialog = gtk4::MessageDialog::new(
-        gtk4::Window::NONE,
-        gtk4::DialogFlags::MODAL,
-        gtk4::MessageType::Warning,
-        gtk4::ButtonsType::None,
-        &msg,
-    );
+    let alert = adw::AlertDialog::builder()
+        .heading(heading)
+        .body(body)
+        .build();
+    alert.add_response("cancel", "Cancel");
+    alert.add_response("confirm", action_label);
+    alert.set_response_appearance("confirm", adw::ResponseAppearance::Destructive);
+    alert.set_default_response(Some("cancel"));
+    alert.set_close_response("cancel");
 
-    dialog.add_button("Cancel", gtk4::ResponseType::Cancel);
-    let del_label = if permanent { "Delete Permanently" } else { "Move to Trash" };
-    let del_btn = dialog.add_button(del_label, gtk4::ResponseType::Accept);
-    del_btn.add_css_class("destructive-action");
-
-    dialog.connect_response(move |dlg, response| {
-        let _ = tx.try_send(response == gtk4::ResponseType::Accept);
-        dlg.close();
+    let (tx, rx) = async_channel::bounded::<bool>(1);
+    alert.connect_response(None, move |_, response| {
+        let _ = tx.try_send(response == "confirm");
     });
-
-    dialog.present();
+    alert.present(gtk4::Widget::NONE);
     rx.recv().await.unwrap_or(false)
 }
