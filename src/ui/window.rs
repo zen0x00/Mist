@@ -113,45 +113,44 @@ pub fn build_window(app: &adw::Application, rt: Arc<Runtime>) {
         });
     }
 
-    // TODO: Task 12 - Wire search entry once crate::fs::search::search is implemented
-    // {
-    //     let state = state.clone();
-    //     let miller_state = miller_widget.miller_state.clone();
-    //     let rt = rt.clone();
-    //
-    //     toolbar_widgets.search_entry.connect_activate(move |entry| {
-    //         let query = entry.text().to_string();
-    //         if query.is_empty() { return; }
-    //         let root_path = state.borrow().current_path.clone();
-    //         let (tx, rx) = async_channel::bounded::<Vec<crate::fs::FileEntry>>(1);
-    //         rt.spawn(async move {
-    //             let results = crate::fs::search::search(root_path, query).await;
-    //             let _ = tx.send(results).await;
-    //         });
-    //         let ms = miller_state.clone();
-    //         let st = state.clone();
-    //         let rt2 = rt.clone();
-    //         glib::spawn_future_local(async move {
-    //             if let Ok(results) = rx.recv().await {
-    //                 let mut ms_borrow = ms.borrow_mut();
-    //                 while let Some(col) = ms_borrow.columns.pop() {
-    //                     ms_borrow.columns_box.remove(&col);
-    //                 }
-    //                 drop(ms_borrow);
-    //                 let col = super::miller::column::build_column(
-    //                     results,
-    //                     st,
-    //                     ms.clone(),
-    //                     rt2,
-    //                     0,
-    //                 );
-    //                 let mut ms_borrow = ms.borrow_mut();
-    //                 ms_borrow.columns_box.append(&col);
-    //                 ms_borrow.columns.push(col);
-    //             }
-    //         });
-    //     });
-    // }
+    {
+        let state = state.clone();
+        let miller_state = miller_widget.miller_state.clone();
+        let rt = rt.clone();
+
+        toolbar_widgets.search_entry.connect_activate(move |entry| {
+            let query = entry.text().to_string();
+            if query.is_empty() { return; }
+            let root_path = state.borrow().current_path.clone();
+            let (tx, rx) = async_channel::bounded::<Vec<crate::fs::FileEntry>>(1);
+            rt.spawn(async move {
+                let results = crate::fs::search::search(root_path, query).await;
+                let _ = tx.send(results).await;
+            });
+            let ms = miller_state.clone();
+            let st = state.clone();
+            let rt2 = rt.clone();
+            glib::spawn_future_local(async move {
+                if let Ok(results) = rx.recv().await {
+                    let mut ms_borrow = ms.borrow_mut();
+                    while let Some(col) = ms_borrow.columns.pop() {
+                        ms_borrow.columns_box.remove(&col);
+                    }
+                    drop(ms_borrow);
+                    let col = super::miller::column::build_column(
+                        results,
+                        st,
+                        ms.clone(),
+                        rt2,
+                        0,
+                    );
+                    let mut ms_borrow = ms.borrow_mut();
+                    ms_borrow.columns_box.append(&col);
+                    ms_borrow.columns.push(col);
+                }
+            });
+        });
+    }
 
     window.present();
 }
